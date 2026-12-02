@@ -35,8 +35,6 @@ jobs:
           ln -sf $(pwd)/KernelSU-Next/kernel drivers/kernelsu
           grep -q "kernelsu" drivers/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           grep -q "kernelsu" drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
-          
-          # Patch kompatibilitas kernel 4.19 (copy_to_kernel_nofault -> probe_kernel_write)
           sed -i 's/copy_to_kernel_nofault/probe_kernel_write/g' KernelSU-Next/kernel/hook/arm64/patch_memory.c
 
       - name: Configure & Compile Kernel
@@ -60,13 +58,8 @@ jobs:
             -e ZRAM_DEF_COMP_LZ4
             
           make -j$(nproc) O=out ARCH=arm64 olddefconfig
-          make -j$(nproc) O=out ARCH=arm64 \
-            CC=clang \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            LLVM=1 \
-            LLVM_IAS=1
+          BUILD_ARGS="O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1"
+          make -j$(nproc) $BUILD_ARGS || make -j1 $BUILD_ARGS
 
       - name: Package with AnyKernel3
         run: |
@@ -84,4 +77,3 @@ jobs:
         with:
           name: Fleur-CoolBat-KSUNext
           path: Fleur-CoolBat-KSUNext.zip
-          
