@@ -36,28 +36,27 @@ jobs:
           grep -q "kernelsu" drivers/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           grep -q "kernelsu" drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
-      - name: Apply Battery & Cool Tweaks
-        working-directory: kernel
-        run: |
-          DEFCONFIG="arch/arm64/configs/fleur_defconfig"
-          echo 'CONFIG_LOCALVERSION="-Fleur-CoolBat"' >> $DEFCONFIG
-          echo "CONFIG_KSU=y" >> $DEFCONFIG
-          echo "CONFIG_KPROBES=y" >> $DEFCONFIG
-          echo "CONFIG_HAVE_KPROBES=y" >> $DEFCONFIG
-          echo "CONFIG_KPROBE_EVENTS=y" >> $DEFCONFIG
-          echo "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" >> $DEFCONFIG
-          echo "CONFIG_HZ_100=y" >> $DEFCONFIG
-          echo "# CONFIG_HZ_300 is not set" >> $DEFCONFIG
-          echo "# CONFIG_DEBUG_KERNEL is not set" >> $DEFCONFIG
-          echo "# CONFIG_SCHED_DEBUG is not set" >> $DEFCONFIG
-          echo "# CONFIG_PRINTK_TIME is not set" >> $DEFCONFIG
-          echo "CONFIG_ZRAM_DEF_COMP_LZ4=y" >> $DEFCONFIG
-
-      - name: Compile Kernel
+      - name: Configure & Compile Kernel
         working-directory: kernel
         run: |
           export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
           make -j$(nproc) O=out ARCH=arm64 fleur_defconfig
+          
+          ./scripts/config --file out/.config \
+            --set-str LOCALVERSION "-Fleur-CoolBat" \
+            -e KSU \
+            -e KPROBES \
+            -e HAVE_KPROBES \
+            -e KPROBE_EVENTS \
+            -e CPU_FREQ_DEFAULT_GOV_SCHEDUTIL \
+            -e HZ_100 \
+            -d HZ_300 \
+            -d DEBUG_KERNEL \
+            -d SCHED_DEBUG \
+            -d PRINTK_TIME \
+            -e ZRAM_DEF_COMP_LZ4
+            
+          make -j$(nproc) O=out ARCH=arm64 olddefconfig
           make -j$(nproc) O=out ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
@@ -82,3 +81,4 @@ jobs:
         with:
           name: Fleur-CoolBat-KSUNext
           path: Fleur-CoolBat-KSUNext.zip
+          
