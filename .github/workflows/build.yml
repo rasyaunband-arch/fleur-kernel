@@ -15,28 +15,32 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses5-dev lzop zip unzip python3 wget cpio
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses5-dev lzop zip unzip python3 wget cpio zstd
 
-      - name: Clone Kernel Source (Fleur A15 Base)
+      - name: Clone Kernel Source
         run: |
-          git clone --depth=1 https://github.com -b lineage-23.2 kernel
+          GH="github.com"
+          git clone --depth=1 "https://${GH}/mt6781-devs/android_kernel_xiaomi_mt6781" -b lineage-23.2 kernel
 
-      - name: Clone Neutron Clang Toolchain
+      - name: Clone Clang Toolchain
         run: |
-          mkdir -p clang
-          cd clang
-          bash <(curl -s "https://githubusercontent.com") -S
+          GL="gitlab.com"
+          git clone --depth=1 "https://${GL}/Panchajanya1999/azure-clang.git" clang
 
       - name: Integrate KernelSU Next v3.4.2
         working-directory: kernel
         run: |
-          curl -LSs "https://githubusercontent.com" | bash -s v3.4.2
+          GH="github.com"
+          git clone -b v3.4.2 "https://${GH}/KernelSU-Next/KernelSU-Next.git"
+          ln -sf $(pwd)/KernelSU-Next/kernel drivers/kernelsu
+          grep -q "kernelsu" drivers/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
+          grep -q "kernelsu" drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
-      - name: Apply Battery & Cool Tweaks to Defconfig
+      - name: Apply Battery & Cool Tweaks
         working-directory: kernel
         run: |
           DEFCONFIG="arch/arm64/configs/fleur_defconfig"
-          echo "CONFIG_LOCALVERSION=\"-Fleur-CoolBat\"" >> $DEFCONFIG
+          echo 'CONFIG_LOCALVERSION="-Fleur-CoolBat"' >> $DEFCONFIG
           echo "CONFIG_KSU=y" >> $DEFCONFIG
           echo "CONFIG_KPROBES=y" >> $DEFCONFIG
           echo "CONFIG_HAVE_KPROBES=y" >> $DEFCONFIG
@@ -64,7 +68,8 @@ jobs:
 
       - name: Package with AnyKernel3
         run: |
-          git clone --depth=1 https://github.com anykernel
+          GH="github.com"
+          git clone --depth=1 "https://${GH}/osm0sis/AnyKernel3" anykernel
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel/anykernel.sh
           sed -i 's!block=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!block=/dev/block/by-name/boot;!g' anykernel/anykernel.sh
           sed -i 's/is_slot_device=0;/is_slot_device=1;/g' anykernel/anykernel.sh
@@ -77,4 +82,3 @@ jobs:
         with:
           name: Fleur-CoolBat-KSUNext
           path: Fleur-CoolBat-KSUNext.zip
-          
