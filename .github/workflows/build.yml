@@ -27,7 +27,7 @@ jobs:
           GL="gitlab.com"
           git clone --depth=1 "https://${GL}/Panchajanya1999/azure-clang.git" clang
 
-      - name: Integrate KernelSU Next v3.4.2
+      - name: Integrate & Patch KernelSU Next v3.4.2 for 4.19
         working-directory: kernel
         run: |
           GH="github.com"
@@ -35,6 +35,9 @@ jobs:
           ln -sf $(pwd)/KernelSU-Next/kernel drivers/kernelsu
           grep -q "kernelsu" drivers/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           grep -q "kernelsu" drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+          
+          # Patch kompatibilitas kernel 4.19 (copy_to_kernel_nofault -> probe_kernel_write)
+          sed -i 's/copy_to_kernel_nofault/probe_kernel_write/g' KernelSU-Next/kernel/hook/arm64/patch_memory.c
 
       - name: Configure & Compile Kernel
         working-directory: kernel
