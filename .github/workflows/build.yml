@@ -35,6 +35,10 @@ jobs:
           ln -sf $(pwd)/KernelSU-Next/kernel drivers/kernelsu
           grep -q "kernelsu" drivers/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           grep -q "kernelsu" drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+          
+          # Samakan version code kernel (-6 -> -5) agar cocok dengan Manager v3.4.2
+          sed -i 's/KSU_VERSION_API := 6/KSU_VERSION_API := 5/g' KernelSU-Next/kernel/Kbuild KernelSU-Next/kernel/Makefile 2>/dev/null || true
+          sed -i 's/-6/-5/g' KernelSU-Next/kernel/Kbuild KernelSU-Next/kernel/Makefile 2>/dev/null || true
 
       - name: Configure & Compile Kernel
         working-directory: kernel
@@ -65,8 +69,8 @@ jobs:
           GH="github.com"
           git clone --depth=1 "https://${GH}/osm0sis/AnyKernel3" anykernel
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel/anykernel.sh
-          sed -i 's!block=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!block=/dev/block/by-name/boot;!g' anykernel/anykernel.sh
-          sed -i 's/is_slot_device=0;/is_slot_device=1;/g' anykernel/anykernel.sh
+          sed -i 's!BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!BLOCK=auto;!g' anykernel/anykernel.sh
+          sed -i 's/IS_SLOT_DEVICE=0;/IS_SLOT_DEVICE=1;/g' anykernel/anykernel.sh
           cp kernel/out/arch/arm64/boot/Image.gz-dtb anykernel/ || cp kernel/out/arch/arm64/boot/Image.gz anykernel/
           cd anykernel
           zip -r9 ../Fleur-CoolBat-KSUNext.zip * -x .git README.md *placeholder
