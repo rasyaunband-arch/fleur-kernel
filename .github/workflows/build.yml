@@ -1,0 +1,80 @@
+name: Build Custom Kernel Fleur (Battery + KSU-Next)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Maximize Build Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev libncurses5-dev lzop zip unzip python3 wget cpio
+
+      - name: Clone Kernel Source (Fleur A15 Base)
+        run: |
+          git clone --depth=1 https://github.com -b lineage-23.2 kernel
+
+      - name: Clone Neutron Clang Toolchain
+        run: |
+          mkdir -p clang
+          cd clang
+          bash <(curl -s "https://githubusercontent.com") -S
+
+      - name: Integrate KernelSU Next v3.4.2
+        working-directory: kernel
+        run: |
+          curl -LSs "https://githubusercontent.com" | bash -s v3.4.2
+
+      - name: Apply Battery & Cool Tweaks to Defconfig
+        working-directory: kernel
+        run: |
+          DEFCONFIG="arch/arm64/configs/fleur_defconfig"
+          echo "CONFIG_LOCALVERSION=\"-Fleur-CoolBat\"" >> $DEFCONFIG
+          echo "CONFIG_KSU=y" >> $DEFCONFIG
+          echo "CONFIG_KPROBES=y" >> $DEFCONFIG
+          echo "CONFIG_HAVE_KPROBES=y" >> $DEFCONFIG
+          echo "CONFIG_KPROBE_EVENTS=y" >> $DEFCONFIG
+          echo "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y" >> $DEFCONFIG
+          echo "CONFIG_HZ_100=y" >> $DEFCONFIG
+          echo "# CONFIG_HZ_300 is not set" >> $DEFCONFIG
+          echo "# CONFIG_DEBUG_KERNEL is not set" >> $DEFCONFIG
+          echo "# CONFIG_SCHED_DEBUG is not set" >> $DEFCONFIG
+          echo "# CONFIG_PRINTK_TIME is not set" >> $DEFCONFIG
+          echo "CONFIG_ZRAM_DEF_COMP_LZ4=y" >> $DEFCONFIG
+
+      - name: Compile Kernel
+        working-directory: kernel
+        run: |
+          export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
+          make -j$(nproc) O=out ARCH=arm64 fleur_defconfig
+          make -j$(nproc) O=out ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LLVM=1 \
+            LLVM_IAS=1
+
+      - name: Package with AnyKernel3
+        run: |
+          git clone --depth=1 https://github.com anykernel
+          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel/anykernel.sh
+          sed -i 's!block=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!block=/dev/block/by-name/boot;!g' anykernel/anykernel.sh
+          sed -i 's/is_slot_device=0;/is_slot_device=1;/g' anykernel/anykernel.sh
+          cp kernel/out/arch/arm64/boot/Image.gz-dtb anykernel/ || cp kernel/out/arch/arm64/boot/Image.gz anykernel/
+          cd anykernel
+          zip -r9 ../Fleur-CoolBat-KSUNext.zip * -x .git README.md *placeholder
+
+      - name: Upload Flashable Zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fleur-CoolBat-KSUNext
+          path: Fleur-CoolBat-KSUNext.zip
+          
