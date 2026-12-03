@@ -1,4 +1,4 @@
-name: Build Custom Kernel Fleur (Battery + KSU-Next)
+name: Build Custom Kernel RaskaDev V2
 
 on:
   workflow_dispatch:
@@ -35,19 +35,16 @@ jobs:
           ln -sf $(pwd)/KernelSU-Next/kernel drivers/kernelsu
           grep -q "kernelsu" drivers/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> drivers/Makefile
           grep -q "kernelsu" drivers/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
-          
-          # Samakan version code kernel (-6 -> -5) agar cocok dengan Manager v3.4.2
-          sed -i 's/KSU_VERSION_API := 6/KSU_VERSION_API := 5/g' KernelSU-Next/kernel/Kbuild KernelSU-Next/kernel/Makefile 2>/dev/null || true
-          sed -i 's/-6/-5/g' KernelSU-Next/kernel/Kbuild KernelSU-Next/kernel/Makefile 2>/dev/null || true
 
-      - name: Configure & Compile Kernel
+      - name: Apply RaskaDev V2 Ultimate Tweaks
         working-directory: kernel
         run: |
           export PATH="$GITHUB_WORKSPACE/clang/bin:$PATH"
           make -j$(nproc) O=out ARCH=arm64 fleur_defconfig
           
           ./scripts/config --file out/.config \
-            --set-str LOCALVERSION "-Fleur-CoolBat" \
+            --set-str LOCALVERSION "-RaskaDev-V2" \
+            -d LOCALVERSION_AUTO \
             -e KSU \
             -e KPROBES \
             -e HAVE_KPROBES \
@@ -58,25 +55,51 @@ jobs:
             -d DEBUG_KERNEL \
             -d SCHED_DEBUG \
             -d PRINTK_TIME \
-            -e ZRAM_DEF_COMP_LZ4
+            -d SLUB_DEBUG \
+            -e ZRAM \
+            -e CRYPTO_ZSTD \
+            -e ZRAM_DEF_COMP_ZSTD \
+            -e TCP_CONG_ADVANCED \
+            -e TCP_CONG_BBR \
+            -e TCP_CONG_WESTWOOD \
+            -e DEFAULT_BBR \
+            --set-str DEFAULT_TCP_CONG "bbr" \
+            -e NET_SCH_FQ_CODEL \
+            -e NET_SCH_CAKE \
+            -e IOSCHED_BFQ \
+            -e DEFAULT_BFQ \
+            -e WIREGUARD \
+            -e IP_NF_TARGET_TTL \
+            -e IP6_NF_TARGET_HL \
+            -e USB_CONFIGFS_F_HID
             
           make -j$(nproc) O=out ARCH=arm64 olddefconfig
-          BUILD_ARGS="O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1"
+          BUILD_ARGS="O=out ARCH=arm64 KBUILD_BUILD_USER=RaskaDev KBUILD_BUILD_HOST=fleur CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1"
           make -j$(nproc) $BUILD_ARGS || make -j1 $BUILD_ARGS
 
-      - name: Package with AnyKernel3
+      - name: Package with AnyKernel3 (RaskaDev Edition)
         run: |
           GH="github.com"
           git clone --depth=1 "https://${GH}/osm0sis/AnyKernel3" anykernel
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' anykernel/anykernel.sh
           sed -i 's!BLOCK=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;!BLOCK=auto;!g' anykernel/anykernel.sh
           sed -i 's/IS_SLOT_DEVICE=0;/IS_SLOT_DEVICE=1;/g' anykernel/anykernel.sh
+          sed -i 's/kernel.string=.*/kernel.string=RaskaDev Kernel V2 for POCO M4 Pro 4G (fleur)/g' anykernel/anykernel.sh
+          cat << 'EOF' > anykernel/banner
+            ____            _         ____                 
+
+           |  _ \ __ _ ___ | | ____ _|  _ \  _____   __   
+           | |_) / _` / __|| |/ / _` | | | |/ _ \ \ / /   
+           |  _ < (_| \__ \|   < (_| | |_| |  __/\ V /    
+           |_| \_\__,_|___/|_|\_\__,_|____/ \___| \_/     
+                 :: RaskaDev Kernel V2 | fleur ::
+          EOF
           cp kernel/out/arch/arm64/boot/Image.gz-dtb anykernel/ || cp kernel/out/arch/arm64/boot/Image.gz anykernel/
           cd anykernel
-          zip -r9 ../Fleur-CoolBat-KSUNext.zip * -x .git README.md *placeholder
+          zip -r9 ../Fleur-RaskaDev-V2.zip * -x .git README.md *placeholder
 
       - name: Upload Flashable Zip
         uses: actions/upload-artifact@v4
         with:
-          name: Fleur-CoolBat-KSUNext
-          path: Fleur-CoolBat-KSUNext.zip
+          name: Fleur-RaskaDev-V2
+          path: Fleur-RaskaDev-V2.zip
